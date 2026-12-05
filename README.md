@@ -2,7 +2,7 @@
 
 Un tableau blanc partagé pour dessiner à plusieurs, écrire des formules en LaTeX et annoter des PDF. **Sans aucun serveur à héberger** : des fichiers statiques, déployés sur GitHub Pages, et des navigateurs qui se parlent directement.
 
-Site en ligne : <https://paul-laurent.fr>
+Site en ligne : <https://paul-laurent.fr/tableaublanc/>
 
 - **Dessin à plusieurs en temps réel** (crayon, surligneur, gomme), avec les traits en cours et les curseurs des autres participants. Le crayon a trois rendus au choix : normal, néon, pointillé.
 - **Texte et LaTeX** : écrivez du texte, entourez les formules de `$…$` (en ligne) ou `$$…$$` (bloc). Rendu avec KaTeX. Dans l'éditeur, taper `\` suivi de quelques lettres propose les commandes correspondantes (symboles, fonctions, structures, macros du préambule) avec un aperçu : flèches pour choisir, `Tab` ou `Entrée` pour insérer, le curseur se place dans la première accolade. Trois tailles de trait, quatre tailles de texte.
