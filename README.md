@@ -5,7 +5,7 @@ Un tableau blanc partagé pour dessiner à plusieurs, écrire des formules en La
 Site en ligne : <https://paul-laurent.fr>
 
 - **Dessin à plusieurs en temps réel** (crayon, surligneur, gomme), avec les traits en cours et les curseurs des autres participants. Le crayon a trois rendus au choix : normal, néon, pointillé.
-- **Texte et LaTeX** : écrivez du texte, entourez les formules de `$…$` (en ligne) ou `$$…$$` (bloc). Rendu avec KaTeX. Quatre tailles de trait et de texte prédéfinies.
+- **Texte et LaTeX** : écrivez du texte, entourez les formules de `$…$` (en ligne) ou `$$…$$` (bloc). Rendu avec KaTeX. Dans l'éditeur, taper `\` suivi de quelques lettres propose les commandes correspondantes (symboles, fonctions, structures, macros du préambule) avec un aperçu : flèches pour choisir, `Tab` ou `Entrée` pour insérer, le curseur se place dans la première accolade. Trois tailles de trait, quatre tailles de texte.
 - **PDF et images** : importez un PDF ou une image (bouton, glisser-déposer, ou Ctrl+V pour une image du presse-papiers). Chaque page PDF est posée sur le tableau et vous pouvez **écrire par-dessus**, déplacer, redimensionner et tourner pages et images. Les fichiers sont envoyés directement aux autres navigateurs.
 - Canevas infini (déplacement, zoom), **sélection** d'un ou plusieurs éléments (clic, cadre rectangulaire ou **lasso à main levée**) pour les déplacer, les redimensionner par les coins, les **faire tourner** par la poignée du haut, les dupliquer ou les supprimer, annuler/rétablir.
 - **Plusieurs feuilles** par salle : le bouton « Feuille 1 » de la barre du haut liste les feuilles, en crée, les renomme et les supprime. Chacun regarde la feuille de son choix (Page suivante / Page précédente au clavier) ; la liste est partagée avec la salle, conservée avec elle et dans les sessions ; l'export PDF enchaîne toutes les feuilles.
@@ -79,7 +79,7 @@ Sur téléphone ou tablette : un doigt dessine (ou sélectionne, avec l'outil fl
 
 ## Structure
 
-- `index.html`, `style.css`, `app.js` : toute l'application ; `latex-extras.mjs` : normalisation du préambule et traducteur bussproofs → fractions KaTeX (rendu canvas, outils, édition LaTeX, PDF avec pdf.js, export avec pdf-lib, synchronisation pair-à-pair, stockage local). Icônes [Lucide](https://lucide.dev) en SVG inline.
+- `index.html`, `style.css`, `app.js` : toute l'application ; `latex-extras.mjs` : normalisation du préambule et traducteur bussproofs → fractions KaTeX ; `latex-commands.mjs` : liste des commandes proposées par la complétion (rendu canvas, outils, édition LaTeX, PDF avec pdf.js, export avec pdf-lib, synchronisation pair-à-pair, stockage local). Icônes [Lucide](https://lucide.dev) en SVG inline.
 - `vendor/` : KaTeX, pdf.js, pdf-lib et Trystero copiés depuis npm, pour que le site soit autonome. Régénérer avec `npm run vendor` après une mise à jour des dépendances.
 - `mqtt-lite.mjs` : client MQTT minimal (WebSocket) pour le relais de secours.
 - `tools/relay.js` : relais Nostr minimal, optionnel, pour un usage privé ou les tests ; `tools/mqtt-broker.js` : broker MQTT local pour les tests.

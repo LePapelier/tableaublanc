@@ -4,6 +4,7 @@ import * as pdfjsLib from './vendor/pdfjs/pdf.min.mjs';
 import { joinRoom } from './vendor/trystero.js';
 import { normalizePreamble, translateProoftrees, BUILTIN_PACKAGES, EMULATED_PACKAGES } from './latex-extras.mjs';
 import { connectMqtt } from './mqtt-lite.mjs';
+import { LATEX_COMMANDS, preambleCommands } from './latex-commands.mjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
@@ -1372,6 +1373,7 @@ function closeEditor(commit) {
   if (!editing) return;
   const e = editing;
   editing = null;
+  acClose();
   editor.blur();
   editor.hidden = true;
   const text = editor.value.trim();
@@ -1393,10 +1395,120 @@ function closeEditor(commit) {
 }
 
 editor.addEventListener('keydown', (ev) => {
+  if (acKeydown(ev)) { ev.stopPropagation(); return; }
   if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); closeEditor(true); }
   else if (ev.key === 'Escape') { ev.preventDefault(); closeEditor(false); }
   ev.stopPropagation();
 });
+editor.addEventListener('input', acUpdate);
+editor.addEventListener('click', acUpdate);
+editor.addEventListener('blur', () => setTimeout(acClose, 120));
+
+// ---------------------------------------------------------------------------
+// Complétion LaTeX dans l'éditeur : après « \ », liste des commandes correspondantes avec aperçu.
+// ---------------------------------------------------------------------------
+const acEl = $('#ac');
+const ac = { items: [], index: 0, start: 0, open: false };
+
+function acCommands() {
+  const extra = preambleCommands(state.preamble).map(([name, insert, preview]) => [name, insert, preview, true]);
+  return [...extra, ...LATEX_COMMANDS];
+}
+
+function acUpdate() {
+  if (editor.hidden) return acClose();
+  const pos = editor.selectionStart;
+  if (pos !== editor.selectionEnd) return acClose();
+  const before = editor.value.slice(0, pos);
+  const m = /\\([A-Za-z]+(?:\{[a-z]*)?)$/.exec(before);
+  if (!m) return acClose();
+  const prefix = m[1];
+  const all = acCommands();
+  const starts = all.filter(([name]) => name.startsWith(prefix));
+  const contains = prefix.length >= 2 ? all.filter(([name]) => !name.startsWith(prefix) && name.includes(prefix)) : [];
+  const items = [...starts, ...contains].slice(0, 8);
+  if (!items.length) return acClose();
+  ac.items = items;
+  ac.index = 0;
+  ac.start = pos - prefix.length - 1;
+  ac.open = true;
+  acRender();
+}
+
+function acRender() {
+  acEl.replaceChildren();
+  ac.items.forEach(([name, insert, preview, custom], i) => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'ac-item' + (i === ac.index ? ' on' : '');
+    const code = document.createElement('code');
+    code.textContent = '\\' + name;
+    row.appendChild(code);
+    const pv = document.createElement('span');
+    pv.className = 'ac-preview';
+    const tex = preview === null ? '' : preview || insert;
+    if (tex) {
+      try { pv.innerHTML = katex.renderToString(tex, { throwOnError: true, macros: { ...katexMacros } }); } catch (_) { pv.textContent = custom ? 'macro' : ''; }
+    } else pv.textContent = 'macro';
+    row.appendChild(pv);
+    row.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+    row.addEventListener('click', (ev) => { ev.stopPropagation(); acAccept(i); });
+    acEl.appendChild(row);
+  });
+  acEl.hidden = false;
+  // Position : sous le curseur (mesure par un double caché du textarea)
+  const [cx, cy] = caretPosition(editor);
+  const er = editor.getBoundingClientRect();
+  const w = acEl.offsetWidth, h = acEl.offsetHeight;
+  let left = clamp(er.left + cx, 8, window.innerWidth - w - 8);
+  let top = er.top + cy + 22;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, er.top + cy - h - 6);
+  acEl.style.left = left + 'px';
+  acEl.style.top = top + 'px';
+  acEl.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+}
+
+function caretPosition(ta) {
+  const mirror = document.createElement('div');
+  const cs = getComputedStyle(ta);
+  for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderTopWidth', 'boxSizing', 'whiteSpace', 'wordWrap']) mirror.style[p] = cs[p];
+  mirror.style.position = 'fixed'; mirror.style.visibility = 'hidden'; mirror.style.whiteSpace = 'pre-wrap'; mirror.style.wordWrap = 'break-word';
+  mirror.style.width = ta.clientWidth + 'px'; mirror.style.left = '-9999px'; mirror.style.top = '0';
+  mirror.textContent = ta.value.slice(0, ta.selectionStart);
+  const marker = document.createElement('span');
+  marker.textContent = '\u200b';
+  mirror.appendChild(marker);
+  document.body.appendChild(mirror);
+  const x = marker.offsetLeft - ta.scrollLeft, y = marker.offsetTop - ta.scrollTop;
+  mirror.remove();
+  return [x, y];
+}
+
+function acAccept(i = ac.index) {
+  const it = ac.items[i];
+  if (!it) return acClose();
+  const insert = it[1];
+  const end = editor.selectionStart;
+  const value = editor.value;
+  editor.value = value.slice(0, ac.start) + insert + value.slice(end);
+  const brace = insert.indexOf('{}');
+  const caret = ac.start + (brace >= 0 ? brace + 1 : insert.length);
+  editor.setSelectionRange(caret, caret);
+  acClose();
+  editor.focus();
+}
+
+function acClose() { ac.open = false; acEl.hidden = true; }
+
+// Renvoie true si la touche a été consommée par la complétion.
+function acKeydown(ev) {
+  if (!ac.open) return false;
+  if (ev.key === 'ArrowDown') { ac.index = (ac.index + 1) % ac.items.length; acRender(); ev.preventDefault(); return true; }
+  if (ev.key === 'ArrowUp') { ac.index = (ac.index - 1 + ac.items.length) % ac.items.length; acRender(); ev.preventDefault(); return true; }
+  if (ev.key === 'Tab' || ev.key === 'Enter') { ev.preventDefault(); acAccept(); return true; }
+  if (ev.key === 'Escape') { ev.preventDefault(); acClose(); return true; }
+  return false;
+}
 editor.addEventListener('blur', () => {
   // Fermeture différée liée à la session d'édition courante : un minuteur en retard ne doit pas fermer un éditeur
   // rouvert entre-temps (Chrome peut traiter les événements de souris avant les minuteurs quand la page est occupée).
